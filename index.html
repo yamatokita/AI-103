@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quiz App</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f5f7fb;
+    margin: 0;
+    padding: 40px 20px;
+    color: #333;
+}
+
+.card {
+    max-width: 850px;
+    margin: auto;
+    background: #fff;
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+
+#progress {
+    font-size: 14px;
+    font-weight: 600;
+    color: #666;
+    margin-bottom: 10px;
+}
+
+.progress-bar {
+    width: 100%;
+    height: 10px;
+    background: #e5e7eb;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 25px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #2563eb;
+    transition: width 0.3s ease;
+}
+
+.question {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 15px;
+}
+
+#questionImage {
+    max-width: 100%;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    display: none;
+}
+
+.option {
+    margin-bottom: 12px;
+}
+
+.option label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border: 2px solid #e5e7eb;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.option label:hover {
+    border-color: #2563eb;
+    background: #f8fbff;
+}
+
+.option input {
+    width: 18px;
+    height: 18px;
+}
+
+button {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 15px;
+    margin-right: 10px;
+}
+
+#submitBtn {
+    background: #2563eb;
+    color: white;
+}
+
+#submitBtn:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+#nextBtn {
+    background: #10b981;
+    color: white;
+    display: none;
+}
+
+#nextBtn:hover {
+    background: #059669;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#result {
+    margin-top: 20px;
+    padding: 14px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.correct {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.wrong {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+#summary {
+    display: none;
+    text-align: center;
+}
+
+#score h3 {
+    font-size: 40px;
+    color: #2563eb;
+}
+</style>
+</head>
+
+<body>
+
+<div id="quiz" class="card">
+
+    <div id="progress"></div>
+
+    <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+    </div>
+
+    <div id="question" class="question"></div>
+
+    <img id="questionImage">
+
+    <div id="options"></div>
+
+    <button id="submitBtn">Submit</button>
+    <button id="nextBtn">Next</button>
+
+    <div id="result"></div>
+</div>
+
+<div id="summary" class="card">
+    <h2>Kết quả</h2>
+    <div id="score"></div>
+
+    <button onclick="location.reload()">
+        Làm lại
+    </button>
+</div>
+
+<script>
+
+// ================= DATA =================
+const questions = [
+  {
+    "question": "You have a Microsoft Foundry project that contains a deployed chat model. " +
+                "\n You have a Python service that sends API requests to the model. The service is integrated with an automated validation system that compares generated outputs against approved response patterns. " +
+                "\n Stakeholders report that small wording differences are causing validation mismatches. " +
+                "\n You need to update the request parameters to improve output stability. The solution must maximize reasoning quality. " +
+                "\n How should you complete the Python code? To answer, select the appropriate options in the answer area. " +
+                "\n NOTE: Each correct selection is worth one point."
+                ,
+    "options": [
+      "0 - hight",
+      "1 - low",
+      "2 - medium",
+      "0 - medium"
+    ],
+    "answers": [
+      "0 - hight"
+    ],
+     "image": "./img/1.png"
+  },
+  {
+    "question": "You have a Microsoft Foundry project that contains an internal Q & A agent. " +
+                "\nUsers report the following issues when they ask the agent questions: " +
+                "\n * An increase in the following response: 'No relevant information found' " +
+                "\n * Periodic HTTP 429 rate limit exceeded errors during peak hours " +
+                "\n You need to identify whether each issue is caused by model unavailability, resource limits, or inference failures. " +
+                "\n What should you do? To answer, select the appropriate options in the answer area. " +
+                "\n NOTE: Each correct selection is worth one point."
+    ,
+    "options": [
+      "Model Availability Rate and Provisioned Utilzatio <br> trace"
+    ],
+    "answers": [
+      "Model Availability Rate and Provisioned Utilzatio <br> trace"
+    ],
+     "image": "./img/2.png"
+  },
+  {
+    "question": "You have a Microsoft Foundry project that contains an agent. The agent has a Model Context Protocol (MCP) tool that queries a knowledge base stored in Azure AI Search." +
+                "\n Some agent runs return answers from the base model without invoking the knowledge base, which results in responses without grounded citations." +
+                "\n You are provided with the following code snippet that runs the agent." +
+                "\n run = project_client.agents.runs.create_and_process(" +
+                "\n thread_id=thread.id," +
+                "\n agent_id=agent.id," +
+                "\n )" +
+                "\n You need to add the correct tool_choice parameter to the code to deterministically force the agent to invoke the MCP tool on each run." +
+                "\n What should you add?",
+    "options": [
+      "tool_choice ={ 'type' : 'mcp' }",
+      "tool_choice={ 'auto' }",
+      "tool_choice={ 'type' : 'knowledge_base'}",
+      "tool_choice={ 'required' }"
+    ],
+    "answers": [
+      "tool_choice={ 'required' }"
+    ]
+  },
+  {
+  "question": "You need to configure Agent1 to answer customer questions about only the Contoso products. The solution must meet the business requirements." +
+              "\n What should you do?"
+              ,
+    "options": [
+      "Apply top-p sampling.",
+      "Modify the system message instructions.",
+      "Add few-shot examples.",
+      "Increase the value of the temperature parameter."
+    ],
+    "answers": [
+      "Modify the system message instructions."
+    ]
+  },
+  {
+  "question": "You need to recommend an invoice review solution that resolves the issue reported by the finance department." +
+              "\n What should you include in the recommendation?"
+              ,
+    "options": [
+      "Azure Content Understanding in Foundry Tools",
+      "chat completions",
+      "Azure Document Intelligence in Foundry Tools",
+      "Image Analysis"
+    ],
+    "answers": [
+      "Azure Content Understanding in Foundry Tools"
+    ]
+  },
+  {
+  "question": "You have a chat app in a Microsoft Foundry project and an Azure AI Search vectorized index. " +
+              "\n You need to connect to the index to meet the following requirements: " +
+              "\n * Complex questions must retrieve information from multiple chunks. " +
+              "\n * Multi-turn conversations must influence retrieval planning. " +
+              "\n * Retrievals must run in parallel to reduce latency. " +
+              "\n Which retrieval approach should you use?"
+              ,
+    "options": [
+      "classic Retrieval Augmented Generation (RAG)",
+      "chain of thought",
+      "agentic Retrieval Augmented Generation (RAG)",
+      "iterative retrieval"
+    ],
+    "answers": [
+      "agentic Retrieval Augmented Generation (RAG)"
+    ]
+  },
+  {
+  "question": "You are deploying a support agent that enables users to upload photos. " +
+              "\n You need to automatically classify uploaded images for harmful content. The solution must block content based on severity levels. " +
+              "\n What should you do?"
+              ,
+    "options": [
+      "Implement image moderation.",
+      "Enable prompt shields.",
+      "Apply keyword scanning to optical character recognition (OCR) output by using Azure Vision in Foundry Tools.",
+      "Use blocklists."
+    ],
+    "answers": [
+      "Implement image moderation."
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent. " +
+              "\n The agent ingests scanned PDF vendor invoices that contain tables and embedded QR codes. " +
+              "\n The agent must preserve the PDF layout in the extracted output to ensure that downstream processing can reference sections and tables. " +
+              "\n You plan to call Azure Content Understanding in Foundry Tools. " +
+              "\n You need to extract content and layout elements and detect QR codes without requiring a language model deployment. " +
+              "\n Which built-in analyzer should you use?"
+              ,
+    "options": [
+      "prebuilt-layout",
+      "prebuilt-documentFieldSchema",
+      "prebuilt-read",
+      "prebuilt-documentSearch"
+    ],
+    "answers": [
+      "prebuilt-layout"
+    ]
+  },
+  {
+  "question": "You need to recommend a solution to support the planned changes and technical requirements for Agent1 to use the product information stored in storage1." +
+              "\n What should you include in the recommendation?" 
+              ,
+    "options": [
+      "Azure Al Search",
+      "Azure Translator in Foundry Tools",
+      "Azure Document Intelligence in Foundry Tools",
+      "Grounding with Bing Search"
+    ],
+    "answers": [
+      "Azure Al Search"
+    ]
+  },
+  {
+    "question": "You have a Microsoft Foundry project that processes procurement documents submitted by suppliers. " +
+                "\nYou need to implement two pipelines by using Azure Content Understanding in Foundry Tools. The solution must meet the following requirements: " +
+                "\n* Include a pipeline named Pipeline1 that supports cost-effective, high-volume processing of standalone PDF invoices. " +
+                "\n* Include a pipeline named Pipeline2 that supports cross-document validation by using multi-step reasoning and reference data. " +
+                "\nHow should you configure each pipeline? To answer, drag the appropriate configurations to the correct pipelines. Each configuration may be used once, more than once, or not at all. You may need to drag the split bar between panes or scroll to view content. " +
+                "\nNOTE: Each correct selection is worth one point."
+    ,
+    "options": [
+      "Single-file task in standard mode <br> Multi-file task in pro mode"
+    ],
+    "answers": [
+      "Single-file task in standard mode <br> Multi-file task in pro mode"
+    ],
+     "image": "./img/10.png"
+  },
+  {
+  "question": "You are building a speech processing solution in Microsoft Foundry for a customer support platform. " +
+              "\nThe platform will transcribe live phone calls, so that supervisors at your company can view call transcripts and detect issues while the calls are in progress. The call audio will arrive as a continuous stream from the telephony system. " +
+              "\nYou need to ensure that the call transcripts appear within only a few seconds of the audio stream. " +
+              "\nWhat should you do?"
+              ,
+    "options": [
+      "Run a batch transcription job on recorded audio files.",
+      "Use real-time speech to text to process streaming audio input.",
+      "Use speech translation to generate the transcripts into multiple languages.",
+      "Use text to speech by using a custom neural voice."
+    ],
+    "answers": [
+      "Use real-time speech to text to process streaming audio input."
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project named Project1 that contains the following:"+
+              "\n * An OpenAPI tool that calls an external API"+
+              "\n * A project connection named Connection1 that stores the API key of the external API"+
+              "\n When an agent calls the OpenAPI tool, the API returns a 401 unauthorized error, and traces show that the API key header is NOT being sent."+
+              "\n You need to ensure that the OpenAPI tool automatically includes the API key from Connection1 on all requests."+
+              "\n What should you do?"
+              ,
+    "options": [
+      "Configure the tool to use the default connection of Project1",
+      "Connect the tool to Connection1",
+      "Enable identity passthrough so that the tool uses the Microsoft Entra token of the caller",
+      "Add the API key header manually to the OpenAPI specification"
+    ],
+    "answers": [
+      "Connect the tool to Connection1"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent used by the financial analysts at your company. " +
+              "\nYou need to optimize the agent workflow by providing additional data access and processing capabilities. The solution must meet the following requirements: " +
+              "\n* Ensure that the agent can perform calculations during conversations " +
+              "\n* Ensure that the agent can access up-to-date information from public websites. " +
+              "\n* Ensure that the agent can retrieve information from documents uploaded directly to the agent. " +
+              "\nWhat should you use for each requirement? To answer, drag the appropriate tools to the correct requirements. " +
+              "\nEach tool may be used once, more than once, or not at all. You may need to drag the split bar between panes or scroll to view content. " +
+              "\nNOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Grounding with Bing Search <br> Code interpreter <br> File search"
+    ],
+    "answers": [
+      "Grounding with Bing Search <br> Code interpreter <br> File search"
+    ],
+     "image": "./img/13.png"
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains a customer support agent. The agent calls an internal knowledge API tool before generating responses. " +
+              "\nUsers report the following issues: " +
+              "\n* Some requests take more than 15 seconds to complete. " +
+              "\n* Some responses are incorrect, even when the knowledge API returns the expected data. " +
+              "\nYou need to inspect individual agent runs to view the ordered sequence of large language model (LLM) calls, tool invocations, and timing information. " +
+              "\nWhich observability capability should you use?"
+              ,
+    "options": [
+      "token usage",
+      "safety metrics",
+      "tracing",
+      "monitoring"
+    ],
+    "answers": [
+      "tracing"
+    ]
+  },
+  {
+  "question": "You need to configure Agent1 to meet the security and compliance requirements."+
+              "\n What should you use?"
+              ,
+    "options": [
+      "prompt shields",
+      "Personally Identifiable Information (PII) Detection",
+      "self-harm content filtering",
+      "violence content filtering"
+    ],
+    "answers": [
+      "Personally Identifiable Information (PII) Detection"
+    ]
+  },
+  {
+  "question": "Note: This section contains one or more sets of questions with the same scenario and problem."+
+              "\n Each question presents a unique solution to the problem."+
+              "\n You must determine whether the solution meets the stated goals."+
+              "\n More than one solution in the set might solve the problem."+
+              "\n It is also possible that none of the solutions in the set solve the problem."+
+              "\n After you answer a question in this section, you will NOT be able to return."+
+              "\n As a result, these questions do not appear on the Review Screen."+
+              "\n You have a multimodal Al generative model that accepts image uploads and uses extracted image text to generate responses."+
+              "\n You discover that users can upload unsafe images and embed hidden instructions into images to manipulate the model."+
+              "\n You need to implement controls to mitigate the risk."+
+              "\n Solution: You configure a prompt shield for documents."+
+              "\n Does this meet the goal?"
+              ,
+    "options": [
+        "Yes",
+        "No"
+    ],
+    "answers": [
+      "No"
+    ]
+  },
+  {
+  "question": "You need to configure the model deployment for Agent1 to meet the technical requirements."+
+              "\n What should you configure?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Standart <br> Once the current version expires"
+    ],
+    "answers": [
+      "Standart <br> Once the current version expires"
+    ],
+     "image": "./img/17.png"
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent."+
+              "\n The agent uses Azure Al Search as the retriever."+
+              "\n You plan to ingest PDFs into an Azure Al Search index to ensure that the agent can ground responses in texts in both documents and embedded images."+
+              "\n Users require citations that link to the source files."+
+              "\n You need to ensure that during indexing, the images are extracted into a structure that can be used as input for the built-in optical character recognition (OCR) skill."+
+              "\n Which indexing approach should you use?"
+              ,
+    "options": [
+        "a skillset to run the OCR skill directly against the content field of the index",
+        "the outputFieldMappings parameter to write image data to a searchable field",
+        "an indexer to extract image data into a normalized_images collection",
+        "a Shaper skill to restructure the OCR input"
+    ],
+    "answers": [
+      "an indexer to extract image data into a normalized_images collection"
+    ]
+  },
+  {
+  "question": "You are building a web app named App1 that generates responses by using a model deployed to a Microsoft Foundry project named Project1."+
+              "\n Before sending the prompts to the model, App1 must retrieve documents by using Azure AI Search."+
+              "\n You need to integrate Project1 and App1."+
+              "\n The solution must meet the following requirements:"+
+              "\n * Multiple client applications must use the same search configuration."+
+              "\n * A security policy must prevent key-based authentication."+
+              "\n * Administrative effort must be minimized."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Enable a managed identity for each application and call Azure AI Search directly",
+        "Create a custom HTTP connection in Foundry and manually configure Azure AI Search endpoints per application",
+        "Call Azure AI Search directly from each application by using Microsoft Entra authentication",
+        "Configure an Azure AI Search connection in Project1 and reference the connection in each application"
+    ],
+    "answers": [
+      "Configure an Azure AI Search connection in Project1 and reference the connection in each application"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that serves a high-volume chat app."+
+              "\n Most requests are simple FAQs, but some require advanced reasoning."+
+              "\n You need to reduce costs and latency for common queries, without degrading the quality of the responses to complex questions."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Increase the value of the max_tokens parameter for all the requests",
+        "Route all the requests to a smaller model",
+        "Route all the requests to the most capable model",
+        "Use a model cascade that routes the requests to different models"
+    ],
+    "answers": [
+      "Use a model cascade that routes the requests to different models"
+    ]
+  },
+  {
+  "question": "You need to recommend a plan to create a customer support agent by using the Microsoft Foundry Agent Service."+
+              "\n The agent must meet the following requirements:"+
+              "\n * Retain user preferences across multiple conversations."+
+              "\n * Enable users to provide contextual grounding by directly uploading documents during a chat."+
+              "\n Which Foundry capability should you recommend for each requirement?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Agent memory that uses persistent storage <br> Code interpreter <br> File search tool"
+    ],
+    "answers": [
+      "Agent memory that uses persistent storage <br> Code interpreter <br> File search tool"
+    ],
+     "image": "./img/21.png"
+  },
+  {
+  "question": "You are creating an image-editing workflow in a Microsoft Foundry project."+
+              "\n The workflow must meet the following requirements:"+
+              "\n * Ensure that background objects can be removed by applying a mask-based inpainting edit."+
+              "\n * Preserve the original lighting and style of the edited images."+
+              "\n * Use the built-in image editing controls, NOT a custom model."+
+              "\n You need to ensure that image edits apply exclusively inside the masked area."+
+              "\n How should you configure the workflow?"
+              ,
+    "options": [
+        "Enable text_to_image mode and a prompt describing the desired background removal",
+        "Set generation mode to image_variation and provide the original image as a reference",
+        "Enable image_to_image mode and a high-strength value to regenerate the full image based on the prompt",
+        "Enable mask_inpainting and supply both the input image and a mask indicating which part of the image to modify"
+    ],
+    "answers": [
+      "Enable mask_inpainting and supply both the input image and a mask indicating which part of the image to modify"
+    ]
+  },
+  {
+  "question": "You need to configure an indexing pipeline for Agent1 to retrieve the relevant product information in storage1."+
+              "\n The solution must meet the technical requirement."+
+              "\n Which two built-in skills should you use?"+
+              "\n Each correct answer presents part of the solution."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+        "Language Detection",
+        "Entity Recognition",
+        "Merge",
+        "Azure OpenAI Embedding",
+        "Text Split",
+        "Key Phrase Extraction"
+    ],
+    "answers": [
+      "Azure OpenAI Embedding",
+      "Text Split"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent."+
+              "\n The knowledge source for the agent is a set of scanned PDF troubleshooting guides stored in Azure Blob Storage."+
+              "\n The guide pages contain two-column layouts and tables."+
+              "\n You use Azure Content Understanding in Foundry Tools to process the PDFs."+
+              "\n You plan to ingest the processed content into an index for Retrieval Augmented Generation (RAG) and store extracted fields for downstream automation."+
+              "\n Stakeholders must be able to verify where each extracted field value came from in the original PDF and route low-reliability extractions for manual review."+
+              "\n You need to ensure that the Content Understanding document analyzer output includes a per-field confidence score and source grounding locations within the source document."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Enable estimateFieldSourceAndConfidence",
+        "Configure the analyzer to use generative extraction for all fields",
+        "Set enableSegment to true",
+        "Provide labeled samples"
+    ],
+    "answers": [
+      "Enable estimateFieldSourceAndConfidence"
+    ]
+  },
+  {
+  "question": "Note: This section contains one or more sets of questions with the same scenario and problem."+
+              "\n Each question presents a unique solution to the problem."+
+              "\n You must determine whether the solution meets the stated goals."+
+              "\n More than one solution in the set might solve the problem."+
+              "\n It is also possible that none of the solutions in the set solve the problem."+
+              "\n After you answer a question in this section, you will NOT be able to return."+
+              "\n As a result, these questions do not appear on the Review Screen."+
+              "\n You have a Microsoft Foundry project that contains an agent."+
+              "\n The agent generates summaries from retrieved policy documents."+
+              "\n Users report that some responses omit required regulatory clauses, even when the clauses are present in the retrieved content."+
+              "\n You need to improve response completeness."+
+              "\n Solution: You increase the value of the temperature parameter."+
+              "\n Does this meet the goal?"
+              ,
+    "options": [
+        "Yes",
+        "No"
+    ],
+    "answers": [
+      "No"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project named Project1 that contains an agent."+
+              "\n The agent uses an OpenAPI 3.0 specification to call an external weather service."+
+              "\n The weather service requires a key to be passed in an HTTP header."+
+              "\n The key value is stored as a connection in Project1."+
+              "\n You need to ensure that the key value from the connection is included automatically whenever the OpenAPI tool is invoked."+
+              "\n What should you configure in the OpenAPI specification?"
+              ,
+    "options": [
+        "an Azure Key Vault connection",
+        "a header parameter defined for each operation",
+        "an API key security scheme",
+        "a Bearer token security scheme"
+    ],
+    "answers": [
+      "an API key security scheme"
+    ]
+  },
+  {
+  "question": "You have a customer support agent built by using the Microsoft Foundry Agent Service."+
+              "\n The agent calls an Azure OpenAl model deployment."+
+              "\n During load testing, calls intermittently fail and return an HTTP 429 rate limit exceeded error."+
+              "\n You need to handle throttling to reduce call failures and improve reliability under load."+
+              "\n The solution must remain within the service and model limits."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Implement a retry policy that uses exponential backoff and jitter",
+        "Create a new thread and retry the calls immediately",
+        "Reduce the number of registered tools",
+        "Split uploaded content into smaller files"
+    ],
+    "answers": [
+      "Implement a retry policy that uses exponential backoff and jitter"
+    ]
+  },
+  {
+  "question": "You need to recommend a solution to support the planned changes and technical requirements for Agent1 to use the product information stored in storage1."+
+              "\n What should you include in the recommendation?"
+               ,
+    "options": [
+        "Grounding with Bing Search",
+        "Azure Translator in Foundry Tools",
+        "Azure AI Search",
+        "Azure Document Intelligence in Foundry Tools"
+    ],
+    "answers": [
+      "Azure AI Search"
+    ]
+  },
+  {
+  "question": "You need to configure Agent1 to answer customer questions about only the Contoso products."+
+              "\n The solution must meet the business requirements."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Apply top-p sampling",
+        "Modify the system message instructions",
+        "Add few-shot examples",
+        "Increase the value of the temperature parameter"
+    ],
+    "answers": [
+      "Modify the system message instructions"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project."+
+              "\n You plan to build a customer support solution that contains an agent."+
+              "\n The solution must meet the following requirements:"+
+              "\n * Provide accurate, context-aware responses grounded in internal product documentation stored in Azure AI Search."+
+              "\n * Require deep, multi-step reasoning across long contexts."+
+              "\n * Generate detailed natural language responses."+
+              "\n Which type of model should you use to power the agent?"
+              ,
+    "options": [
+        "a multimodal model",
+        "a key phrase extraction model",
+        "a small language model (SLM)",
+        "a large language model (LLM)"
+    ],
+    "answers": [
+      "a large language model (LLM)"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent named PaymentAgent."+
+              "\n PaymentAgent includes a function tool that issues customer refunds by using an external API."+
+              "\n You are creating a workflow in YAML."+
+              "\n You need to ensure that the workflow pauses for human approval and continues with the refund step only after approval is granted."+
+              "\n How should you complete the workflow definition?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "ask_question  <br> approval == 'approved'"
+    ],
+    "answers": [
+      "ask_question  <br> approval == 'approved'"
+    ],
+     "image": "./img/31.png"
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent and an image generation model deployment."+
+              "\n The agent generates original images from user-supplied product photos."+
+              "\n You need to ensure that the generated images maintain the product identity and visual characteristics of the provided photo."+
+              "\n What should you do?"
+              ,
+    "options": [
+        "Set the input_fidelity parameter to high",
+        "Apply a groundedness detection filter",
+        "Include a prompt and input image in the request",
+        "Decrease the value of the temperature parameter"
+    ],
+    "answers": [
+       "Set the input_fidelity parameter to high"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent."+
+              "\n The agent uses tools to retrieve internal content and call external APIs."+
+              "\n The agent is configured to let the model decide when to call the tools."+
+              "\n You need to publish the agent for a compliance workflow."+
+              "\n The solution must meet the following requirements:"+
+              "\n * Each workflow run must include a retrieval step before generating a response."+
+              "\n * Tool calls must authenticate by using the published agent's own identity."+
+              "\n * Tool access must use an identity isolated from other project resources."+
+              "\n * Tool access must support audit tracing."+
+              "\n What should you do?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "arequired  <br> Using a distinct agent identity bound to client application"
+    ],
+    "answers": [
+      "arequired  <br> Using a distinct agent identity bound to client application"
+    ],
+     "image": "./img/33.png"
+  },
+  {
+  "question": "Note: This section contains one or more sets of questions with the same scenario and problem."+
+              "\n Each question presents a unique solution to the problem."+
+              "\n You must determine whether the solution meets the stated goals."+
+              "\n More than one solution in the set might solve the problem."+
+              "\n It is also possible that none of the solutions in the set solve the problem."+
+              "\n After you answer a question in this section, you will NOT be able to return."+
+              "\n As a result, these questions do not appear on the Review Screen."+
+              "\n You have a multimodal AI generative model that accepts image uploads and uses extracted image text to generate responses."+
+              "\n You discover that users can upload unsafe images and embed hidden instructions into images to manipulate the model."+
+              "\n You need to implement controls to mitigate the risk."+
+              "\n Solution: You configure image moderation to block unsafe content before processing the images."+
+              "\n Does this meet the goal?"
+              ,
+    "options": [
+        "Yes",
+        "No"
+    ],
+    "answers": [
+       "No"
+    ]
+  },
+  {
+  "question": "Note: This section contains one or more sets of questions with the same scenario and problem."+
+              "\n Each question presents a unique solution to the problem."+
+              "\n You must determine whether the solution meets the stated goals."+
+              "\n More than one solution in the set might solve the problem."+
+              "\n It is also possible that none of the solutions in the set solve the problem."+
+              "\n After you answer a question in this section, you will NOT be able to return."+
+              "\n As a result, these questions do not appear on the Review Screen."+
+              "\n You have a Microsoft Foundry project that contains an agent."+
+              "\n The agent generates summaries from retrieved policy documents."+
+              "\n Users report that some responses omit required regulatory clauses, even when the clauses are present in the retrieved content."+
+              "\n You need to improve response completeness."+
+              "\n Solution: You add a reflection pass that regenerates the response if the required clauses are missing."+
+              "\n Does this meet the goal?"
+              ,
+    "options": [
+        "Yes",
+        "No"
+    ],
+    "answers": [
+       "Yes"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains a high-traffic agent."+
+              "\n After a recent update, operational costs increase significantly."+
+              "\n Monitoring confirms that the volume of user traffic to the agent remains unchanged."+
+              "\n You suspect that changes to the request or response characteristics are causing the increase."+
+              "\n You need to identify whether the additional costs are driven by the model input size, the model output size, or expanded tool usage."+
+              "\n Which observability capability should you use?"
+              ,
+    "options": [
+        "latency",
+        "evaluation metrics",
+        "run success rate",
+        "token usage"
+    ],
+    "answers": [
+       "token usage"
+    ]
+  },
+  {
+  "question": "HOTSPOT -"+
+              "\n You have a Microsoft Foundry project that contains an internal Q&A agent."+
+              "\n Users report the following issues when they ask the agent questions:"+
+              "\n An increase in the following response: “No relevant information found”"+
+              "\n Periodic HTTP 429 rate limit exceeded errors during peak hours"+
+              "\n You need to identify whether each issue is caused by model unavailability, resource limits, or inference failures."+
+              "\n What should you do?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Model Availability Rate and Provissioned Utilization <br> RequestResponse"
+    ],
+    "answers": [
+      "Model Availability Rate and Provissioned Utilization <br> RequestResponse"
+    ],
+     "image": "./img/37.png"
+  },
+  {
+  "question": "HOTSPOT -"+
+              "\n You have a Microsoft Foundry project that contains an internal Q&A agent."+
+              "\n Users report the following issues when they ask the agent questions:"+
+              "\n An increase in the following response: “No relevant information found”"+
+              "\n Periodic HTTP 429 rate limit exceeded errors during peak hours"+
+              "\n You need to identify whether each issue is caused by model unavailability, resource limits, or inference failures."+
+              "\n What should you do?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Groundedness evaluation metrics <br> Risk and safety metrics"
+    ],
+    "answers": [
+      "Groundedness evaluation metrics <br> Risk and safety metrics"
+    ],
+     "image": "./img/38.png"
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains a model deployment."+
+              "\n You have an application that calls the deployment by using the Azure OpenAI v1 API and DefaultAzureCredential."+
+              "\n The developers at your company receive HTTP 403 errors when they send inference requests, even after running az login."+
+              "\n You need to ensure that the developers can perform model inference."+
+              "\n The solution must follow the principle of least privilege."+
+              "\n Which role-based access control (RBAC) role should you assign to the developers?"
+              ,
+    "options": [
+        "Cognitive Services User",
+        "Cognitive Services OpenAI User",
+        "Contributor",
+        "Cognitive Services Data Reader"
+    ],
+    "answers": [
+       "Cognitive Services OpenAI User"
+    ]
+  },
+  {
+  "question": "You have an Azure Speech in Foundry Tools resource that hosts a custom speech to text model deployed to a custom endpoint."+
+              "\n An agent uses the endpoint to perform real-time speech recognition."+
+              "\n You are approaching the expiration date of the custom speech to text model."+
+              "\n What is the expected behavior when the model expires?"
+              ,
+    "options": [
+        "Speech recognition requests will return a 4xx error until a new custom model is deployed",
+        "Speech recognition requests will continue to use the expired custom model until the model is removed manually",
+        "Speech recognition requests will fall back to the most recent base model for the same locale",
+        "The custom model will be deleted automatically when the model expires"
+    ],
+    "answers": [
+       "Speech recognition requests will fall back to the most recent base model for the same locale"
+    ]
+  },
+  {
+  "question": "You have a Microsoft Foundry project that contains an agent."+
+              "\n The agent uses Azure Speech in Foundry Tools."+
+              "\n You fine-tune a baseline speech to text model for the en-us locale and publish the model."+
+              "\n The agent calls the Speech to text REST API and returns an error message indicating that the project ID is invalid."+
+              "\n You need to set the project property to the correct ID."+
+              "\n To what should you set the project property?"
+              ,
+    "options": [
+        "the project URL",
+        "the custom speech project ID",
+        "the project ID",
+        "the custom speech endpoint URL"
+    ],
+    "answers": [
+       "the project URL"
+    ]
+  },
+   {
+  "question": "You have a Microsoft Foundry project that contains three agents as shown in the following table."+
+              "\n You need to orchestrate the agents to ensure that the customer requests meet the following requirements:"+
+              "\n Support a deterministic, step-based process that uses conditional branching and shared state across the agents."+
+              "\n Optionally trigger a ticket action based on the triage result."+
+              "\n The solution must minimize development effort."+
+              "\n What should you include in the solution?"
+              ,
+    "options": [
+        "a workflow",
+        "threads and runs without a workflow",
+        "a multi-agent group chat session",
+        "separate agent runs coordinated in the application code"
+    ],
+    "answers": [
+       "a workflow"
+    ],
+     "image": "./img/42.png"
+  },
+  {
+  "question": "HOTSPOT"+
+              "\n You have a Microsoft Foundry project that contains a customer support agent built by using the Foundry Agent Service."+
+              "\n The agent uploads user-provided screenshots to Azure Storage through a ticketing tool and receives a blob URL for additional reasoning."+
+              "\n You need to use image moderation during agent runs and prevent harmful content from being returned during runs."+
+              "\n Azure AI Content Safety must access the images by using the blob URL."+
+              "\n The solution must follow the principle of least privilege."+
+              "\n What should you configure for Content Safety?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Select User input, Output, Tool response, and Tool call and set Action to Block <br> RA system-assigned managed identity that is assigned the Storage Blob Data Reader role"
+    ],
+    "answers": [
+      "Select User input, Output, Tool response, and Tool call and set Action to Block <br> RA system-assigned managed identity that is assigned the Storage Blob Data Reader role"
+    ],
+     "image": "./img/43.png"
+  },
+  {
+  "question": "HOTSPOT"+
+              "\n You have a Microsoft Foundry project that contains a workflow for a customer support triage process."+
+              "\n You have an Ask a question node that stores user responses in a local variable named Var01."+
+              "\n You need to create the following Power Fx expressions:"+
+              "\n An if/else condition expression that ensures that Var01 contains a value"+
+              "\n A Send message expression that returns the stored user response in uppercase"+
+              "\n How should you configure the expressions?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "Not(IsBlank(Local.Var01)) <br> {Upper(Local.Var01)}"
+    ],
+    "answers": [
+      "Not(IsBlank(Local.Var01)) <br> {Upper(Local.Var01)}"
+    ],
+     "image": "./img/44.png"
+  },
+  {
+  "question": "HOTSPOT"+
+              "\n You have a Python application named App1 that integrates with a Microsoft Foundry project named Project1."+
+              "\n You need to ensure that App1 meets the following requirements:"+
+              "\n Authenticates by using a Microsoft Entra managed identity"+
+              "\n Sends prompts to a deployed model by using the Azure OpenAI Responses API"+
+              "\n How should you complete the Python code?"+
+              "\n To answer, select the appropriate options in the answer area."+
+              "\n NOTE: Each correct selection is worth one point."
+              ,
+    "options": [
+      "DefaultAzureCredential <br> create"
+    ],
+    "answers": [
+      "DefaultAzureCredential <br> create"
+    ],
+     "image": "./img/45.png"
+  },
+]
+// ================= SHUFFLE =================
+function shuffle(array) {
+    const result = [...array];
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+}
+
+// ================= INIT =================
+let quizQuestions = shuffle(
+    questions.map(q => ({
+        ...q,
+        options: shuffle(q.options)
+    }))
+);
+
+let currentIndex = 0;
+let score = 0;
+
+// ================= ELEMENTS =================
+const questionEl = document.getElementById("question");
+const optionsEl = document.getElementById("options");
+const resultEl = document.getElementById("result");
+const progressEl = document.getElementById("progress");
+const progressFill = document.getElementById("progressFill");
+const imgEl = document.getElementById("questionImage");
+
+const submitBtn = document.getElementById("submitBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+// ================= LOAD =================
+function loadQuestion() {
+
+    const q = quizQuestions[currentIndex];
+
+    progressEl.textContent =
+        `Câu ${currentIndex + 1}/${quizQuestions.length}`;
+
+    progressFill.style.width =
+        ((currentIndex + 1) / quizQuestions.length) * 100 + "%";
+
+    questionEl.textContent = q.question;
+
+    // IMAGE
+    if (q.image) {
+        imgEl.src = q.image;
+        imgEl.style.display = "block";
+    } else {
+        imgEl.style.display = "none";
+    }
+
+    // RENDER OPTIONS (radio or checkbox)
+    const inputType = q.answers.length > 1 ? "checkbox" : "radio";
+
+    optionsEl.innerHTML = q.options.map(opt => `
+        <div class="option">
+            <label>
+                <input type="${inputType}" name="answer" value="${opt}">
+                <span>${opt}</span>
+            </label>
+        </div>
+    `).join("");
+
+    resultEl.innerHTML = "";
+
+    submitBtn.disabled = false;
+    nextBtn.style.display = "none";
+}
+
+// ================= SUBMIT =================
+function submitAnswer() {
+
+    const q = quizQuestions[currentIndex];
+
+    let selected = [...optionsEl.querySelectorAll("input:checked")]
+        .map(x => x.value)
+        .sort();
+
+    if (selected.length === 0) {
+        alert("Vui lòng chọn đáp án");
+        return;
+    }
+
+    const correct = [...q.answers].sort();
+
+    const isCorrect =
+        JSON.stringify(selected) === JSON.stringify(correct);
+
+    if (isCorrect) {
+        score++;
+        resultEl.className = "correct";
+        resultEl.innerHTML = "✓ Chính xác";
+    } else {
+        resultEl.className = "wrong";
+        resultEl.innerHTML =
+            "✗ Sai. Đáp án đúng: " + q.answers.join(", ");
+    }
+
+    optionsEl.querySelectorAll("input")
+        .forEach(x => x.disabled = true);
+
+    submitBtn.disabled = true;
+    nextBtn.style.display = "inline-block";
+}
+
+// ================= NEXT =================
+function nextQuestion() {
+
+    currentIndex++;
+
+    if (currentIndex >= quizQuestions.length) {
+        finishQuiz();
+        return;
+    }
+
+    loadQuestion();
+}
+
+// ================= FINISH =================
+function finishQuiz() {
+
+    document.getElementById("quiz").style.display = "none";
+    document.getElementById("summary").style.display = "block";
+
+    const percent =
+        Math.round(score * 100 / quizQuestions.length);
+
+    document.getElementById("score").innerHTML = `
+        <h3>${score}/${quizQuestions.length}</h3>
+        <p>Đúng: ${percent}%</p>
+    `;
+}
+
+// ================= EVENTS =================
+submitBtn.addEventListener("click", submitAnswer);
+nextBtn.addEventListener("click", nextQuestion);
+
+// ================= START =================
+loadQuestion();
+
+</script>
+
+</body>
+</html>
